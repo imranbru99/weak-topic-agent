@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { PageIntro } from "@/components/bits";
+import { prisma } from "@/lib/db";
+import { formatWhen } from "@/lib/format";
+import { requirePermission } from "@/server/session";
+
+export const metadata: Metadata = { title: "Audit" };
+
+export default async function AuditPage() {
+  await requirePermission("audit.read");
+  const rows = await prisma.auditLog.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { actor: true },
+  });
+  return (
+    <div className="stack">
+      <PageIntro title="Audit" lede="Sign-ins, sheet filings, role edits, and job runs. The newest hundred lines." />
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Who</th>
+              <th>Action</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>{formatWhen(row.createdAt)}</td>
+                <td>{row.actor?.name || "System"}</td>
+                <td>{row.action}</td>
+                <td>{row.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
